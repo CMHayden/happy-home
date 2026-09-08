@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-archivo);
+}
+
+@theme {
+  /* ========================================
+     BASE
+     ======================================== */
+
+  --color-background: #fffdf7;
+  --color-surface: #fffefa;
+  --color-surface-muted: #f5f2ea;
+
+  --color-ink: #0b0b0b;
+  --color-muted: #6b6870;
+  --color-border: #111111;
+
+  /* ========================================
+     PRIMARY PASTELS
+     ======================================== */
+
+  /* Chores / primary */
+  --color-lavender: #d8b4fe;
+  --color-lavender-light: #eee1ff;
+  --color-lavender-dark: #a978e8;
+
+  /* Activities / fun */
+  --color-pink: #f9b8d7;
+  --color-pink-light: #fde2ef;
+  --color-pink-dark: #e77faf;
+
+  /* Events / highlights */
+  --color-yellow: #f8ee86;
+  --color-yellow-light: #fff9c7;
+  --color-yellow-dark: #e5d34d;
+
+  /* Outdoor / garden */
+  --color-mint: #c8e9bd;
+  --color-mint-light: #e6f5df;
+  --color-mint-dark: #86c77a;
+
+  /* ========================================
+     WEATHER
+     ======================================== */
+
+  --color-sky: #a8d8ff;
+  --color-sky-light: #e1f2ff;
+  --color-rain: #76b7f2;
+  --color-storm: #8b7fd6;
+  --color-cloud: #d9dee7;
+  --color-sun: #ffd84d;
+
+  /* ========================================
+     STATUS
+     ======================================== */
+
+  --color-success: #bce6a8;
+  --color-success-dark: #63a854;
+
+  --color-warning: #ffd98a;
+  --color-warning-dark: #e6a93d;
+
+  --color-danger: #ffaaa5;
+  --color-danger-light: #ffd8d5;
+  --color-danger-dark: #d96862;
+
+  --color-info: #a8c7fa;
+  --color-info-light: #dfeaff;
+
+  /* ========================================
+     EXTRA ACCENTS
+     Mostly for illustrations / icons
+     ======================================== */
+
+  --color-orange: #ffb36b;
+  --color-peach: #ffd0a8;
+  --color-blue: #8fcbff;
+  --color-purple: #b69cff;
+  --color-green: #91d487;
+  --color-red: #f58b86;
+
+  /* ========================================
+     NEUTRALS
+     ======================================== */
+
+  --color-white: #ffffff;
+  --color-grey-50: #f7f7f5;
+  --color-grey-100: #ecece8;
+  --color-grey-200: #d7d7d2;
+  --color-grey-400: #9b9b96;
+  --color-grey-600: #666662;
+  --color-grey-800: #292927;
+  --color-black: #000000;
+
+  --animate-float: float 3.5s ease-in-out infinite;
+  --animate-spin-slow: spin-slow 12s linear infinite;
+  --animate-xp-pop: xp-pop 0.9s ease-out forwards;
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(16deg);
+  }
+  40% {
+    transform: rotate(-8deg);
+  }
+}
+
+@keyframes xp-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1.05);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-18px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.95);
+  }
+}
