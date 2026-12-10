@@ -19,7 +19,11 @@ export const metadata: Metadata = {
   title: "Happy Home",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
     <html lang="en" className={`${inter.variable} ${archivoBlack.variable}`}>
       <body className="min-h-dvh bg-background font-sans text-ink antialiased">

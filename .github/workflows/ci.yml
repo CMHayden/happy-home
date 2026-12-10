@@ -18,6 +18,8 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm test
+      # Generate Next route types (PageProps/LayoutProps) before plain tsc.
+      - run: npx next typegen
       - run: npx tsc --noEmit
       - name: Lint
         continue-on-error: true
