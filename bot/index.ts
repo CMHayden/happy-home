@@ -15,6 +15,14 @@ import {
   formatActivityTimeOfDay,
 } from "../src/lib/scheduled-activity-types";
 import {
+  friendlyError,
+  getAirconStatus,
+  isAirconConfigured,
+  resolveAirconUnits,
+  setAirconPreset,
+  type AirconUnitStatus,
+} from "./aircon";
+import {
   addShoppingItem,
   findRecipe,
   getActivitiesForDate,
@@ -76,6 +84,54 @@ const commands = [
   new SlashCommandBuilder()
     .setName("activities")
     .setDescription("Activities planned for today"),
+  new SlashCommandBuilder()
+    .setName("temp")
+    .setDescription("Aircon temperatures (office / bedroom)")
+    .addStringOption((option) =>
+      option
+        .setName("room")
+        .setDescription("Only one room")
+        .addChoices(
+          { name: "Office", value: "office" },
+          { name: "Bedroom", value: "bedroom" },
+        ),
+    ),
+  new SlashCommandBuilder()
+    .setName("cooldown")
+    .setDescription("Cool to 22°C, cool mode, fan high")
+    .addStringOption((option) =>
+      option
+        .setName("room")
+        .setDescription("Only one room")
+        .addChoices(
+          { name: "Office", value: "office" },
+          { name: "Bedroom", value: "bedroom" },
+        ),
+    ),
+  new SlashCommandBuilder()
+    .setName("heatup")
+    .setDescription("Heat to 23°C, heat mode, fan high")
+    .addStringOption((option) =>
+      option
+        .setName("room")
+        .setDescription("Only one room")
+        .addChoices(
+          { name: "Office", value: "office" },
+          { name: "Bedroom", value: "bedroom" },
+        ),
+    ),
+  new SlashCommandBuilder()
+    .setName("usage")
+    .setDescription("Aircon energy usage for this run")
+    .addStringOption((option) =>
+      option
+        .setName("room")
+        .setDescription("Only one room")
+        .addChoices(
+          { name: "Office", value: "office" },
+          { name: "Bedroom", value: "bedroom" },
+        ),
+    ),
 ].map((command) => command.toJSON());
 
 function houseEmbed(title: string, description?: string) {
@@ -286,6 +342,150 @@ async function handleActivities(interaction: ChatInputCommandInteraction) {
   });
 }
 
+function formatTempValue(value: number | null) {
+  if (value == null) return "—";
+  return Number.isInteger(value) ? `${value}°` : `${value.toFixed(1)}°`;
+}
+
+function formatTempLine(unit: AirconUnitStatus) {
+  if (!unit.online) {
+    return `**${unit.name}** · offline${unit.error ? ` (${unit.error})` : ""}`;
+  }
+  return (
+    `**${unit.name}** · inside ${formatTempValue(unit.indoorTemp)}` +
+    ` · outside ${formatTempValue(unit.outdoorTemp)}` +
+    ` · ${unit.power ? `on · ${unit.mode} ${formatTempValue(unit.targetTemp)}` : "standby"}`
+  );
+}
+
+function formatUsageLine(unit: AirconUnitStatus) {
+  if (!unit.online) {
+    return `**${unit.name}** · offline${unit.error ? ` (${unit.error})` : ""}`;
+  }
+  const kwh =
+    unit.energyKwh == null
+      ? "—"
+      : `${unit.energyKwh.toFixed(2)} kWh this run`;
+  return `**${unit.name}** · ${kwh}${unit.power ? " · running" : " · standby"}`;
+}
+
+async function handleTemp(interaction: ChatInputCommandInteraction) {
+  await interaction.deferReply();
+  if (!isAirconConfigured()) {
+    await interaction.editReply({
+      content: "Aircons aren’t configured yet (set AIRCON_*_HOST in .env.local).",
+    });
+    return;
+  }
+
+  const room = interaction.options.getString("room");
+  const resolved = resolveAirconUnits(room);
+  if (!resolved.ok) {
+    await interaction.editReply({ content: resolved.error });
+    return;
+  }
+
+  const selected = await Promise.all(
+    resolved.units.map((unit) =>
+      getAirconStatus(unit.id, { bypassCache: true }),
+    ),
+  );
+
+  await interaction.editReply({
+    embeds: [
+      houseEmbed(
+        room ? `Temp · ${selected[0]?.name ?? room}` : "Temperatures",
+        selected.map(formatTempLine).join("\n") || "No units found.",
+      ),
+    ],
+  });
+}
+
+async function applyClimatePreset(
+  interaction: ChatInputCommandInteraction,
+  label: string,
+  preset: { targetTemp: number; mode: "cool" | "heat"; fan: "high" },
+) {
+  await interaction.deferReply();
+  if (!isAirconConfigured()) {
+    await interaction.editReply({
+      content: "Aircons aren’t configured yet (set AIRCON_*_HOST in .env.local).",
+    });
+    return;
+  }
+
+  const room = interaction.options.getString("room");
+  const resolved = resolveAirconUnits(room);
+  if (!resolved.ok) {
+    await interaction.editReply({ content: resolved.error });
+    return;
+  }
+
+  const results: string[] = [];
+  for (const unit of resolved.units) {
+    try {
+      const status = await setAirconPreset(unit.id, preset);
+      results.push(
+        `**${status.name}** · ${status.mode} ${formatTempValue(status.targetTemp)} · fan ${status.fan}`,
+      );
+    } catch (error) {
+      results.push(`**${unit.name}** · failed: ${friendlyError(error)}`);
+    }
+  }
+
+  await interaction.editReply({
+    embeds: [houseEmbed(label, results.join("\n"))],
+  });
+}
+
+async function handleCooldown(interaction: ChatInputCommandInteraction) {
+  await applyClimatePreset(interaction, "Cooldown", {
+    targetTemp: 22,
+    mode: "cool",
+    fan: "high",
+  });
+}
+
+async function handleHeatup(interaction: ChatInputCommandInteraction) {
+  await applyClimatePreset(interaction, "Heat up", {
+    targetTemp: 23,
+    mode: "heat",
+    fan: "high",
+  });
+}
+
+async function handleUsage(interaction: ChatInputCommandInteraction) {
+  await interaction.deferReply();
+  if (!isAirconConfigured()) {
+    await interaction.editReply({
+      content: "Aircons aren’t configured yet (set AIRCON_*_HOST in .env.local).",
+    });
+    return;
+  }
+
+  const room = interaction.options.getString("room");
+  const resolved = resolveAirconUnits(room);
+  if (!resolved.ok) {
+    await interaction.editReply({ content: resolved.error });
+    return;
+  }
+
+  const selected = await Promise.all(
+    resolved.units.map((unit) =>
+      getAirconStatus(unit.id, { bypassCache: true }),
+    ),
+  );
+
+  await interaction.editReply({
+    embeds: [
+      houseEmbed(
+        room ? `Usage · ${selected[0]?.name ?? room}` : "Aircon usage",
+        selected.map(formatUsageLine).join("\n") || "No units found.",
+      ),
+    ],
+  });
+}
+
 async function registerCommands() {
   if (!token || !clientId || !guildId) {
     throw new Error(
@@ -368,6 +568,18 @@ async function main() {
           break;
         case "activities":
           await handleActivities(interaction);
+          break;
+        case "temp":
+          await handleTemp(interaction);
+          break;
+        case "cooldown":
+          await handleCooldown(interaction);
+          break;
+        case "heatup":
+          await handleHeatup(interaction);
+          break;
+        case "usage":
+          await handleUsage(interaction);
           break;
         default:
           await interaction.reply({ content: "Unknown command." });

@@ -24,6 +24,11 @@ import type {
 import type { CalendarDay } from "@/lib/calendar-types";
 import { applySmartWeatherUpdates } from "@/lib/smart-update";
 import { getWeatherForBullCreek, getWeekForecast } from "@/lib/weather";
+import {
+  getAverageIndoorTemp,
+  getFreshIndoorTemps,
+  isAirconConfigured,
+} from "@/lib/aircon";
 import { getHouseholdXpProgress } from "@/lib/progress";
 import { getArchivedWeekCount } from "@/lib/weekly-points";
 
@@ -228,6 +233,9 @@ export async function getWallpageData(): Promise<WallpageData> {
     householdXp,
     archivedWeekCount,
     weekForecast,
+    insideTemp,
+    climateRooms,
+    climateExtras,
   ] = await Promise.all([
     getWeatherForBullCreek(),
     getCalendarDays(today, primaryUser, 7),
@@ -236,6 +244,45 @@ export async function getWallpageData(): Promise<WallpageData> {
     Promise.resolve(getHouseholdXpProgress()),
     Promise.resolve(getArchivedWeekCount()),
     getWeekForecast(today, addDays(today, 6)),
+    isAirconConfigured()
+      ? getAverageIndoorTemp()
+      : Promise.resolve(null),
+    isAirconConfigured()
+      ? getFreshIndoorTemps()
+      : Promise.resolve([]),
+    isAirconConfigured()
+      ? (async () => {
+          const [{ getScheduleDashboard }, { getActiveTimers }] =
+            await Promise.all([
+              import("@/lib/aircon/schedule-store"),
+              import("@/lib/aircon/timers"),
+            ]);
+          const dashboard = getScheduleDashboard();
+          const timers = getActiveTimers();
+          const next =
+            dashboard.next &&
+            Date.parse(dashboard.next.intendedAt) - Date.now() <
+              12 * 60 * 60 * 1000
+              ? `${dashboard.next.schedule.name} · ${new Intl.DateTimeFormat(
+                  "en-AU",
+                  {
+                    timeZone: "Australia/Perth",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  },
+                ).format(new Date(dashboard.next.intendedAt))}`
+              : null;
+          const timer =
+            timers[0] != null
+              ? `Timer · ${new Intl.DateTimeFormat("en-AU", {
+                  timeZone: "Australia/Perth",
+                  hour: "numeric",
+                  minute: "2-digit",
+                }).format(new Date(timers[0].expiresAt))}`
+              : null;
+          return { next, timer };
+        })()
+      : Promise.resolve({ next: null, timer: null }),
   ]);
 
   const todayChores = usernames.flatMap((username) => getTodayChores(username));
@@ -296,5 +343,10 @@ export async function getWallpageData(): Promise<WallpageData> {
       "New cafe opens on South Terrace",
       "Community garden day this Saturday",
     ],
+    insideTemp,
+    climateRooms,
+    climateAnyPowered: climateRooms.some((room) => room.power),
+    climateNextLabel: climateExtras.next,
+    climateTimerLabel: climateExtras.timer,
   };
 }

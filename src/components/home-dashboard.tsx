@@ -8,6 +8,11 @@ import { chunkyCard, metaLabel, sectionHeading } from "@/components/ui/card-styl
 import { getActivitiesForDate, getTonightActivities } from "@/lib/activities";
 import { getActivityIdeas } from "@/lib/activity-ideas";
 import { formatActivitySummary, type ActivityIdea } from "@/lib/activity-idea-types";
+import { ClimateHomeWidget } from "@/components/climate/climate-home-widget";
+import { getAirconStatuses, isAirconConfigured } from "@/lib/aircon";
+import { listPinnedPresets } from "@/lib/aircon/preset-store";
+import { getScheduleDashboard } from "@/lib/aircon/schedule-store";
+import { getActiveTimers } from "@/lib/aircon/timers";
 import { getTodayChores } from "@/lib/chores";
 import { getChoreTemplates } from "@/lib/chore-templates";
 import { getRecipes } from "@/lib/recipes";
@@ -35,6 +40,10 @@ export async function HomeDashboard({ username }: HomeDashboardProps) {
     usernames,
     choreTemplates,
     recipes,
+    airconUnits,
+    climateTimers,
+    pinnedPresets,
+    scheduleDashboard,
   ] = await Promise.all([
     getWeatherForBullCreek(),
     Promise.resolve(getTodayChores(username)),
@@ -45,7 +54,42 @@ export async function HomeDashboard({ username }: HomeDashboardProps) {
     Promise.resolve(getUsernames()),
     Promise.resolve(getChoreTemplates()),
     Promise.resolve(getRecipes()),
+    isAirconConfigured()
+      ? getAirconStatuses()
+      : Promise.resolve([]),
+    isAirconConfigured()
+      ? Promise.resolve(getActiveTimers())
+      : Promise.resolve([]),
+    isAirconConfigured()
+      ? Promise.resolve(listPinnedPresets(3))
+      : Promise.resolve([]),
+    isAirconConfigured()
+      ? Promise.resolve(getScheduleDashboard())
+      : Promise.resolve(null),
   ]);
+
+  const { getAutomationHomeLabel } = isAirconConfigured()
+    ? await import("@/lib/aircon/automation-engine")
+    : { getAutomationHomeLabel: () => null as string | null };
+
+  const automationLabel = isAirconConfigured()
+    ? getAutomationHomeLabel()
+    : null;
+
+  const upcomingClimate =
+    automationLabel ??
+    (scheduleDashboard?.next &&
+    Date.parse(scheduleDashboard.next.intendedAt) - Date.now() <
+      12 * 60 * 60 * 1000
+      ? `${scheduleDashboard.next.schedule.name} · ${new Intl.DateTimeFormat(
+          "en-AU",
+          {
+            timeZone: "Australia/Perth",
+            hour: "numeric",
+            minute: "2-digit",
+          },
+        ).format(new Date(scheduleDashboard.next.intendedAt))}`
+      : null);
 
   const todayLabel = formatTodayDate();
   const upcoming = [
@@ -77,6 +121,13 @@ export async function HomeDashboard({ username }: HomeDashboardProps) {
           <HomeGreeting username={username} />
 
           <WeatherCard dateLabel={todayLabel} weather={weather} />
+
+          <ClimateHomeWidget
+            units={airconUnits}
+            timers={climateTimers}
+            pinnedPresets={pinnedPresets}
+            upcomingLabel={upcomingClimate}
+          />
 
           <TodayChores chores={chores} />
 

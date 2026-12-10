@@ -1,36 +1,212 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Happy Home
 
-## Getting Started
+**YOUR HOME. ORGANISED.**
 
-First, run the development server:
+Private family dashboard for chores, calendar, activities, meals, and climate — built for our Perth household. Next.js + SQLite on a home server; Smart M-Air over the local LAN (no Home Assistant).
+
+## What you get
+
+| Area | What it does |
+|------|----------------|
+| **Home** | Weather, today’s chores + XP, tonight’s plan, climate widget, smart updates, weekend idea teaser |
+| **Calendar** | Multi-week view of chores, events, and activities |
+| **Activities** | Activities jar with filters (home, outdoor, budget, tonight, weekend, food) |
+| **Quick add (+)** | Add chore, activity, event, or note |
+| **Climate** | Live AC control, presets, schedules, automations, history, diagnostics |
+| **Recipes & shopping** | Recipes with effort scores; shopping list synced from upcoming dinners |
+| **Profile** | Level/XP, weekly chore chart, Discord ID for bot tags |
+| **Wall display** | `/wallpage` — rotating today / week / house status for a tablet or TV |
+| **Admin** | `/admin` — manage users, chores, activities, events, notes, recipes, templates |
+| **Discord bot** | Slash commands + Sunday evening chore reminder (optional) |
+
+## Getting started
+
+### 1. Env
+
+```bash
+cp .env.example .env.local
+```
+
+Set at least:
+
+| Variable | Purpose |
+|----------|---------|
+| `DATABASE_URL` | SQLite path (default `./data/happy-house.db`) |
+| `AUTH_SECRET` | Long random string for sessions |
+| `AIRCON_OPERATOR_ID` | Stable UUID (max 36 chars) for WF-RAC |
+| `AIRCON_1_HOST` / `AIRCON_2_HOST` | LAN IPs of the Wi‑Fi modules |
+| `AIRCON_1_NAME` / `AIRCON_2_NAME` | Display names (e.g. Living, Bedroom) |
+| `AIRCON_TIMEZONE` | Default `Australia/Perth` |
+
+Optional Discord (`npm run bot`): `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID`, `DISCORD_REMINDER_CHANNEL_ID`, `DISCORD_SUNDAY_REMINDER_HOUR`.
+
+### 2. Database + first user
+
+```bash
+npm install
+npm run db:push
+npm run db:create-user -- <username> <password>
+```
+
+### 3. Run locally
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+For climate history, timers, schedules, and automations, also run the worker (second terminal):
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run climate:worker
+```
 
-## Learn More
+## Features
 
-To learn more about Next.js, take a look at the following resources:
+### Chores & XP
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Recurring and one-off chores with assignees and effort values (EV)
+- Check off on Home or Calendar; XP and level progress on Profile
+- Templates for common chores; archive weekly points with `npm run points:archive-week`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Calendar & events
 
-## Deploy on Vercel
+- Day strip across multiple weeks
+- Chores, family events, and scheduled activities in one place
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Activities jar
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Seeded ideas plus your own activities
+- Filter by setting, budget, timing; “pick” UX for deciding what to do
+- Home and wall surfaces surface weekend / tonight suggestions
+
+### Recipes & shopping
+
+- Recipes with ingredients, instructions, and EV (effort) scores
+- Link “Make dinner” chores to a recipe
+- Shopping list: add manually, tick off, or sync ingredients from upcoming dinner chores
+
+### Smart updates
+
+- Rain-aware chore nudges (e.g. outdoor work when wet)
+- Climate heads-up from upcoming schedules and automations on the home dashboard
+
+### Wall display (`/wallpage`)
+
+Rotating screens for a kitchen tablet or TV: today’s chores, week overview, house status (weather, climate, XP, garden reminders, weekend idea).
+
+### Discord bot (optional)
+
+```bash
+npm run bot
+```
+
+Slash commands include `today`, `chores`, `shopping`, `meals`, `recipes`, `activities`, `temp`, `cooldown`, `heatup`, `usage`. Sunday evening `@everyone` chore reminder uses Perth time (channel + hour configurable).
+
+---
+
+## Climate (Smart M-Air)
+
+Happy House talks to Mitsubishi Heavy **Smart M-Air** units over the local LAN (WF-RAC API on port `51443`). No Home Assistant required.
+
+1. Give each Wi‑Fi module a DHCP reservation.
+2. Fill `AIRCON_*` in `.env.local` (see above).
+3. Confirm the machine running Next.js (including WSL) can reach those IPs on port 51443.
+4. Open **More → Climate**.
+
+### Overview
+
+- Per-room power, mode, fan, setpoint
+- Auto-off timers and quick actions
+- Suggestions from schedules / automations
+- Advanced controls (airflow / 3D auto / self-clean cancel where supported)
+- Diagnostics: worker heartbeat, last history / timer / schedule / automation ticks, per-unit connectivity
+
+### Presets
+
+- Multi-room presets with icons/colors
+- Apply, duplicate, delete; pin and reorder on the home climate widget
+- Restore defaults
+
+### Schedules
+
+- Recurring days, start/end times
+- Apply a preset or custom per-room settings
+- Enable/disable, run now, conflict list, execution activity log
+
+### Automations (Auto tab)
+
+Rules are **saved disabled** until you turn them on. Use **Dry-run** to see `would_run` / `skip` / `blocked` / `notify` without sending commands.
+
+| Trigger | Behaviour |
+|---------|-----------|
+| **Threshold** | Cool/heat when indoor temp is above/below a setpoint (day/time window, hysteresis, cooldown) |
+| **Adaptive bedtime** | Plans start from cooling history so the room is ready by a target time (earliest / latest / fallback) |
+| **Weather suggest** | Hot-forecast suggestion only (no automatic write) |
+| **Weather auto** | Opt-in automatic action on hot forecast |
+| **Natural cooling** | Notify when outdoor is cooler than indoor by a delta |
+| **Long running** | Notify when a unit has been on for many hours |
+
+Templates cover common cases (bedroom comfort, workday cooling, adaptive bedtime, heatwave, natural cooling, long-running alert). Build custom rules with the step wizard.
+
+### History
+
+- Charts and insights over selectable ranges
+- Overlay markers for schedule and automation events
+- Requires the climate worker for ongoing collection
+
+### Conflict precedence
+
+Higher authority always wins:
+
+1. **Manual** commands and applied **presets**
+2. Active **overrides** / schedule ownership (`until_next` — manual wins until the next scheduled start)
+3. **Schedules** (overlapping schedules warn but are allowed; end actions skip when a later start owns the unit)
+4. **Automations** — blocked during recent manual/preset grace and when a schedule owns the unit; among automations, priority is adaptive → threshold → weather auto → suggest → natural cooling → long running
+
+### Climate worker
+
+History, persistent auto-off timers, schedules, and automations need the background service. Live LAN controls still work without it.
+
+**Development (two terminals):**
+
+```bash
+npm run dev
+npm run climate:worker
+```
+
+**Production:**
+
+```bash
+npm run build
+npm run start
+npm run climate:worker
+```
+
+Keep `climate:worker` under a process manager (systemd, pm2, etc.). The climate page warns when the worker heartbeat is stale.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `CLIMATE_POLL_MS` | `300000` (5 min) | History collection interval |
+| `CLIMATE_TIMER_MS` | `15000` (15 s) | Timers + schedule execution |
+| `CLIMATE_AUTOMATION_MS` | `60000` (1 min) | Automation evaluation |
+| `CLIMATE_HEARTBEAT_MS` | `30000` (30 s) | Heartbeat freshness for diagnostics |
+
+---
+
+## Scripts
+
+| Script | Purpose |
+|--------|---------|
+| `npm run dev` / `build` / `start` | Next.js app |
+| `npm run climate:worker` | Climate history, timers, schedules, automations |
+| `npm run bot` | Discord bot |
+| `npm run db:generate` / `migrate` / `push` / `studio` | Drizzle / SQLite |
+| `npm run db:create-user -- <user> <pass>` | Create a login |
+| `npm run points:archive-week` | Archive weekly XP |
+| `npm test` / `test:watch` | Vitest |
+
+```bash
+npm test
+```

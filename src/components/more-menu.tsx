@@ -8,6 +8,13 @@ type MoreMenuProps = {
 
 const items = [
   {
+    href: "/climate",
+    label: "Climate",
+    description: "Aircon temps, power, mode, and setpoint",
+    icon: "❄️",
+    color: "bg-lavender-light",
+  },
+  {
     href: "/recipes",
     label: "Recipes",
     description: "Save meals, ingredients, and how to make them",

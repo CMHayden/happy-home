@@ -91,9 +91,9 @@ export function QuickAddSheet({
         className="absolute inset-0 bg-ink/40"
         onClick={onClose}
       />
-      <div className="relative mx-auto flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-xl border-[3px] border-b-0 border-ink bg-background shadow-[0_-4px_0_#0B0B0B]">
+      <div className="relative mx-auto flex max-h-[min(92dvh,calc(100dvh-1rem))] w-full max-w-md flex-col overflow-hidden rounded-t-xl border-[3px] border-b-0 border-ink bg-background shadow-[0_-4px_0_#0B0B0B]">
         <div
-          className={`flex items-center justify-between border-b border-ink/15 px-5 py-4 ${colors.header}`}
+          className={`shrink-0 flex items-center justify-between border-b border-ink/15 px-5 py-4 ${colors.header}`}
         >
           <h2 className="font-display text-xl tracking-tight text-ink uppercase">
             {title}
@@ -109,7 +109,9 @@ export function QuickAddSheet({
         </div>
         <FormThemeContext.Provider value={colors}>
           <FormThemeKeyContext.Provider value={theme}>
-            <div className="overflow-y-auto px-5 py-5">{children}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+              {children}
+            </div>
           </FormThemeKeyContext.Provider>
         </FormThemeContext.Provider>
       </div>

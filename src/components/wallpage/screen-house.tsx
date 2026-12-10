@@ -58,7 +58,13 @@ export function ScreenHouse({ data }: ScreenHouseProps) {
         </div>
 
         <div className="col-span-6 row-span-1 min-h-0">
-          <HouseInfoCard />
+          <HouseInfoCard
+            insideTemp={data.insideTemp}
+            climateRooms={data.climateRooms}
+            climateAnyPowered={data.climateAnyPowered}
+            climateNextLabel={data.climateNextLabel}
+            climateTimerLabel={data.climateTimerLabel}
+          />
         </div>
 
         <div
@@ -143,11 +149,45 @@ function WeekendIdeaPanel({ data }: { data: WallpageData }) {
   );
 }
 
-function HouseInfoCard() {
+function HouseInfoCard({
+  insideTemp,
+  climateRooms,
+  climateAnyPowered,
+  climateNextLabel,
+  climateTimerLabel,
+}: {
+  insideTemp: number | null;
+  climateRooms: WallpageData["climateRooms"];
+  climateAnyPowered: boolean;
+  climateNextLabel: string | null;
+  climateTimerLabel: string | null;
+}) {
+  const insideValue =
+    insideTemp == null
+      ? "—"
+      : `${Number.isInteger(insideTemp) ? insideTemp : insideTemp.toFixed(1)}°`;
+
+  const roomDetail =
+    climateRooms.length > 0
+      ? climateRooms
+          .map(
+            (room) =>
+              `${room.name} ${Number.isInteger(room.temp) ? room.temp : room.temp.toFixed(1)}°`,
+          )
+          .join(" · ")
+      : null;
+
+  const climateExtra = climateTimerLabel ?? climateNextLabel;
+
   const stats = [
     { emoji: "☀️", label: "Solar", value: "—" },
     { emoji: "🔋", label: "Battery", value: "—" },
-    { emoji: "🌡️", label: "Inside", value: "—" },
+    {
+      emoji: climateAnyPowered ? "❄️" : "🌡️",
+      label: climateAnyPowered ? "Inside · AC on" : "Inside",
+      value: insideValue,
+      detail: [roomDetail, climateExtra].filter(Boolean).join(" · ") || null,
+    },
     { emoji: "🚗", label: "Car", value: "—" },
     { emoji: "📶", label: "Internet", value: "Online" },
   ];
@@ -160,11 +200,18 @@ function HouseInfoCard() {
             key={stat.label}
             className="flex items-center justify-between gap-4"
           >
-            <span className={wallBody}>
-              {stat.emoji} {stat.label}
+            <span className="min-w-0">
+              <span className={wallBody}>
+                {stat.emoji} {stat.label}
+              </span>
+              {"detail" in stat && stat.detail ? (
+                <span className={`mt-1 block ${wallBodySecondary}`}>
+                  {stat.detail}
+                </span>
+              ) : null}
             </span>
             <span
-              className={`font-display text-3xl leading-none tracking-wide uppercase ${
+              className={`shrink-0 font-display text-3xl leading-none tracking-wide uppercase ${
                 stat.value === "—" ? "text-ink/40" : "text-ink"
               }`}
             >

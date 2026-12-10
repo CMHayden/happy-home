@@ -74,6 +74,18 @@ export type WallpageData = {
   } | null;
   usernames: string[];
   newsHeadlines: string[];
+  insideTemp: number | null;
+  climateRooms: {
+    id: string;
+    name: string;
+    temp: number;
+    power: boolean;
+  }[];
+  climateAnyPowered: boolean;
+  /** Compact next climate schedule label, or null. */
+  climateNextLabel: string | null;
+  /** Compact active timer label, or null. */
+  climateTimerLabel: string | null;
 };
 
 export function formatAssignee(username: string) {

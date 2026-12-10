@@ -168,3 +168,244 @@ export const activityIdeas = sqliteTable("activity_ideas", {
   icon: text("icon").notNull(),
   createdAt: text("created_at").notNull(),
 });
+
+/** Periodic climate snapshots for history charts (~5 min). Temps in tenths °C. */
+export const climateReadings = sqliteTable(
+  "climate_readings",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    unitId: text("unit_id").notNull(),
+    /** UTC ISO timestamp, aligned to poll bucket for dedupe. */
+    recordedAt: text("recorded_at").notNull(),
+    indoorTemp: integer("indoor_temp"),
+    outdoorTemp: integer("outdoor_temp"),
+    targetTemp: integer("target_temp"),
+    power: integer("power").notNull().default(0),
+    mode: text("mode"),
+    fan: text("fan"),
+    energyKwh: integer("energy_kwh"),
+    /** Observed compressor demand (0/1); null = not recorded. */
+    compressorDemand: integer("compressor_demand"),
+    /** Observed defrost flag (0/1); null = not recorded. */
+    defrosting: integer("defrosting"),
+  },
+  (table) => [unique().on(table.unitId, table.recordedAt)],
+);
+
+export const climateTimerStatusValues = [
+  "pending",
+  "claimed",
+  "completed",
+  "failed",
+  "cancelled",
+] as const;
+
+/** Server-side auto-off timers (absolute UTC expiry). */
+export const climateTimers = sqliteTable("climate_timers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  unitId: text("unit_id").notNull(),
+  expiresAt: text("expires_at").notNull(),
+  createdAt: text("created_at").notNull(),
+  status: text("status", { enum: climateTimerStatusValues })
+    .notNull()
+    .default("pending"),
+  lastError: text("last_error"),
+  claimedAt: text("claimed_at"),
+  completedAt: text("completed_at"),
+  attemptCount: integer("attempt_count").notNull().default(0),
+});
+
+/** Single-row worker heartbeat for UI health. */
+export const climateWorkerHealth = sqliteTable("climate_worker_health", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  lastSeenAt: text("last_seen_at").notNull(),
+  lastHistoryAt: text("last_history_at"),
+  lastTimerAt: text("last_timer_at"),
+  lastScheduleAt: text("last_schedule_at"),
+  lastAutomationAt: text("last_automation_at"),
+  detail: text("detail"),
+});
+
+/**
+ * Household climate presets (seeded defaults + custom).
+ * roomsJson: ClimatePresetRoomSetting[]
+ */
+export const climatePresets = sqliteTable("climate_presets", {
+  id: text("id").primaryKey(),
+  kind: text("kind", { enum: ["default", "custom"] as const }).notNull(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  icon: text("icon").notNull().default("Snowflake"),
+  colorToken: text("color_token").notNull().default("lavender-light"),
+  roomsJson: text("rooms_json").notNull().default("[]"),
+  pinned: integer("pinned").notNull().default(0),
+  pinOrder: integer("pin_order").notNull().default(0),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export const climateScheduleActionValues = ["preset", "custom"] as const;
+export const climateScheduleExecutionStatusValues = [
+  "pending",
+  "claimed",
+  "completed",
+  "failed",
+  "skipped",
+  "cancelled",
+] as const;
+export const climateScheduleActionKindValues = ["start", "end"] as const;
+export const climateOverrideModeValues = [
+  "until_next",
+  "duration",
+  "until_cleared",
+] as const;
+
+/**
+ * Recurring climate schedules (Australia/Perth local times).
+ * daysJson: number[] weekday 0=Sun … 6=Sat (JS getDay)
+ * roomsJson: ClimatePresetRoomSetting[] when actionType=custom
+ */
+export const climateSchedules = sqliteTable("climate_schedules", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  enabled: integer("enabled").notNull().default(1),
+  daysJson: text("days_json").notNull().default("[]"),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time"),
+  actionType: text("action_type", {
+    enum: climateScheduleActionValues,
+  }).notNull(),
+  presetId: text("preset_id"),
+  roomsJson: text("rooms_json"),
+  disabledReason: text("disabled_reason"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/** Individual scheduled occurrences — unique occurrenceKey prevents duplicates. */
+export const climateScheduleExecutions = sqliteTable(
+  "climate_schedule_executions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    scheduleId: integer("schedule_id").notNull(),
+    occurrenceKey: text("occurrence_key").notNull(),
+    actionKind: text("action_kind", {
+      enum: climateScheduleActionKindValues,
+    }).notNull(),
+    intendedAt: text("intended_at").notNull(),
+    status: text("status", {
+      enum: climateScheduleExecutionStatusValues,
+    })
+      .notNull()
+      .default("pending"),
+    claimedAt: text("claimed_at"),
+    completedAt: text("completed_at"),
+    attemptCount: integer("attempt_count").notNull().default(0),
+    resultsJson: text("results_json"),
+    lastError: text("last_error"),
+    skipReason: text("skip_reason"),
+    /** Parent start occurrence key for overnight end actions. */
+    parentOccurrenceKey: text("parent_occurrence_key"),
+  },
+  (table) => [unique().on(table.occurrenceKey)],
+);
+
+/** Manual / preset overrides that suppress scheduled actions for a unit. */
+export const climateManualOverrides = sqliteTable("climate_manual_overrides", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  unitId: text("unit_id").notNull().unique(),
+  mode: text("mode", { enum: climateOverrideModeValues }).notNull(),
+  untilAt: text("until_at"),
+  createdAt: text("created_at").notNull(),
+  source: text("source").notNull().default("manual"),
+});
+
+/** Last known Happy House command source per unit (best-effort attribution). */
+export const climateCommandSources = sqliteTable("climate_command_sources", {
+  unitId: text("unit_id").primaryKey(),
+  source: text("source").notNull(),
+  detail: text("detail"),
+  at: text("at").notNull(),
+});
+
+export const climateAutomationTriggerValues = [
+  "threshold",
+  "adaptive_comfort",
+  "weather_suggest",
+  "weather_auto",
+  "natural_cooling",
+  "long_running",
+] as const;
+
+export const climateAutomationExecutionStatusValues = [
+  "pending",
+  "claimed",
+  "completed",
+  "failed",
+  "skipped",
+  "cancelled",
+] as const;
+
+/**
+ * Household climate automations (disabled until explicitly enabled).
+ * configJson: AutomationConfig
+ */
+export const climateAutomations = sqliteTable("climate_automations", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  triggerType: text("trigger_type", {
+    enum: climateAutomationTriggerValues,
+  }).notNull(),
+  configJson: text("config_json").notNull(),
+  enabled: integer("enabled").notNull().default(0),
+  priority: integer("priority").notNull().default(50),
+  lastEvaluatedAt: text("last_evaluated_at"),
+  lastTriggeredAt: text("last_triggered_at"),
+  lastResult: text("last_result"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/** Per-rule / per-unit hysteresis and planning state. */
+export const climateAutomationState = sqliteTable(
+  "climate_automation_state",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    automationId: integer("automation_id").notNull(),
+    unitId: text("unit_id").notNull().default(""),
+    armed: integer("armed").notNull().default(1),
+    lastFireAt: text("last_fire_at"),
+    plannedStartAt: text("planned_start_at"),
+    committedStartAt: text("committed_start_at"),
+    metaJson: text("meta_json"),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [unique().on(table.automationId, table.unitId)],
+);
+
+/** Automation evaluation / execution log with claim semantics. */
+export const climateAutomationExecutions = sqliteTable(
+  "climate_automation_executions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    automationId: integer("automation_id").notNull(),
+    occurrenceKey: text("occurrence_key").notNull(),
+    intendedAt: text("intended_at").notNull(),
+    status: text("status", {
+      enum: climateAutomationExecutionStatusValues,
+    })
+      .notNull()
+      .default("pending"),
+    decision: text("decision"),
+    resultsJson: text("results_json"),
+    lastError: text("last_error"),
+    skipReason: text("skip_reason"),
+    claimedAt: text("claimed_at"),
+    completedAt: text("completed_at"),
+    attemptCount: integer("attempt_count").notNull().default(0),
+  },
+  (table) => [unique().on(table.occurrenceKey)],
+);
