@@ -1,15 +1,29 @@
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
+import { config as loadDotenv } from "dotenv";
+
+loadDotenv({ path: ".env.local", override: false });
+loadDotenv({ path: ".env", override: false });
 
 const force = process.argv.includes("--force");
 const dateArg = process.argv.find((arg) => arg.startsWith("--date="));
 const date = dateArg?.slice("--date=".length);
 
-const dbPath = process.env.DATABASE_URL ?? "./data/happy-house.db";
+if (!process.env.DATABASE_URL?.trim()) {
+  console.error("DATABASE_URL is required");
+  process.exit(1);
+}
+
+const dbPathRaw = process.env.DATABASE_URL.trim();
+const dbPath = path.isAbsolute(dbPathRaw)
+  ? dbPathRaw
+  : path.resolve(process.cwd(), dbPathRaw);
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
 const db = new Database(dbPath);
+db.pragma("journal_mode = WAL");
+db.pragma("busy_timeout = 5000");
 
 function getTodayInPerth() {
   return new Intl.DateTimeFormat("en-CA", {

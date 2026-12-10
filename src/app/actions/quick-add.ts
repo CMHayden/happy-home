@@ -18,8 +18,13 @@ import { normalizeActivityIcon } from "@/lib/activity-icons";
 import { upsertChoreTemplate, choreTitleNeedsGoodWeather } from "@/lib/chore-templates";
 import { addRecipeIngredientsForChore } from "@/lib/shopping-list";
 import { getRecipeById } from "@/lib/recipes";
+import { getSession } from "@/lib/session";
 
 export type QuickAddResult = { ok: true } | { ok: false; error: string };
+
+async function requireSession(): Promise<boolean> {
+  return Boolean(await getSession());
+}
 
 function getMaxSortOrder() {
   const row = db
@@ -30,6 +35,9 @@ function getMaxSortOrder() {
 }
 
 export async function createChore(formData: FormData): Promise<QuickAddResult> {
+  if (!(await requireSession())) {
+    return { ok: false, error: "Not signed in." };
+  }
   const title = String(formData.get("title") ?? "").trim();
   const username = String(formData.get("username") ?? "").trim();
   const dates = formData
@@ -87,6 +95,9 @@ export async function createChore(formData: FormData): Promise<QuickAddResult> {
 export async function createActivity(
   formData: FormData,
 ): Promise<QuickAddResult> {
+  if (!(await requireSession())) {
+    return { ok: false, error: "Not signed in." };
+  }
   const title = String(formData.get("title") ?? "").trim();
   const dates = formData
     .getAll("dates")
@@ -143,6 +154,9 @@ export async function createActivity(
 }
 
 export async function createEvent(formData: FormData): Promise<QuickAddResult> {
+  if (!(await requireSession())) {
+    return { ok: false, error: "Not signed in." };
+  }
   const title = String(formData.get("title") ?? "").trim();
   const date = String(formData.get("date") ?? "").trim();
   const time = String(formData.get("time") ?? "").trim() || null;
@@ -170,6 +184,9 @@ export async function createEvent(formData: FormData): Promise<QuickAddResult> {
 }
 
 export async function createNote(formData: FormData): Promise<QuickAddResult> {
+  if (!(await requireSession())) {
+    return { ok: false, error: "Not signed in." };
+  }
   const title = String(formData.get("title") ?? "").trim();
   const body = String(formData.get("body") ?? "").trim();
   const tags = String(formData.get("tags") ?? "").trim() || null;

@@ -41,7 +41,7 @@ function decodeReading(row: typeof climateReadings.$inferSelect): ClimateReading
 
 /** Store one snapshot per configured unit. Deduped by unit + poll bucket. */
 export async function recordClimateSnapshots() {
-  if (!isAirconConfigured()) return { recorded: 0, skipped: 0 };
+  if (!isAirconConfigured()) return { recorded: 0, skipped: 0, skippedIds: [] as string[] };
 
   const statuses = await getAirconStatuses({ bypassCache: true });
   const { reconcileTimersWithStatuses } = await import("@/lib/aircon/timers");
@@ -50,15 +50,18 @@ export async function recordClimateSnapshots() {
   const recordedAt = bucketIso();
   let recorded = 0;
   let skipped = 0;
+  const skippedIds: string[] = [];
 
   for (const unit of statuses) {
     if (!unit.online || unit.fetchedAt == null) {
       skipped += 1;
+      skippedIds.push(unit.id);
       continue;
     }
     // Don't persist stale last-known values as a fresh sample
     if (Date.now() - unit.fetchedAt > 90_000) {
       skipped += 1;
+      skippedIds.push(unit.id);
       continue;
     }
 
@@ -96,7 +99,7 @@ export async function recordClimateSnapshots() {
     }
   }
 
-  return { recorded, skipped };
+  return { recorded, skipped, skippedIds };
 }
 
 export function getClimateReadingsSince(

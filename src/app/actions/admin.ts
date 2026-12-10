@@ -60,7 +60,8 @@ export async function adminCreateUser(formData: FormData): Promise<AdminActionRe
   }
 
   try {
-    db.insert(users).values({ username, password }).run();
+    const { hashPassword } = await import("@/lib/passwords");
+    db.insert(users).values({ username, password: hashPassword(password) }).run();
   } catch {
     return { ok: false, error: "Could not create user. Username may already exist." };
   }

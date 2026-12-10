@@ -132,7 +132,9 @@ export class WfRacClient {
     const response = await this.call(
       "getAirconStat",
       { airconId: this.airconId },
-      { retries: 0 },
+      // These modules flake under concurrent polls (Next + worker); one retry
+      // avoids painting the unit "offline" on a single dropped request.
+      { retries: 1 },
     );
     return this.applyStatusResponse(response);
   }
@@ -303,10 +305,13 @@ export class WfRacClient {
       }
     }
 
+    // Smart M-Air Wi‑Fi modules speak plain HTTP on :51443. Trying HTTPS first
+    // just burns a failed TLS handshake on every cold client (and can clear a
+    // working protocol after a transient blip).
     const candidates: Protocol[] =
-      this.preferredProtocol === "http"
-        ? ["http", "https"]
-        : ["https", "http"];
+      this.preferredProtocol === "https"
+        ? ["https", "http"]
+        : ["http", "https"];
     let lastError: unknown;
     let responseError: DeviceResponseError | null = null;
     for (const protocol of candidates) {

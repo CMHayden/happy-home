@@ -1,0 +1,132 @@
+# Happy Home — Raspberry Pi / LAN production stack.
+# Shared SQLite volume at /app/data. Discord bot is optional (profile: discord).
+
+name: happy-house
+
+x-common-env: &common-env
+  DATABASE_URL: /app/data/happy-house.db
+  AUTH_SECRET: ${AUTH_SECRET}
+  AIRCON_OPERATOR_ID: ${AIRCON_OPERATOR_ID}
+  AIRCON_TIMEZONE: ${AIRCON_TIMEZONE:-Australia/Perth}
+  AIRCON_1_NAME: ${AIRCON_1_NAME:-Bedroom}
+  AIRCON_1_HOST: ${AIRCON_1_HOST}
+  AIRCON_2_NAME: ${AIRCON_2_NAME:-Office}
+  AIRCON_2_HOST: ${AIRCON_2_HOST}
+  AIRCON_3_NAME: ${AIRCON_3_NAME:-}
+  AIRCON_3_HOST: ${AIRCON_3_HOST:-}
+  AIRCON_4_NAME: ${AIRCON_4_NAME:-}
+  AIRCON_4_HOST: ${AIRCON_4_HOST:-}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+  AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+  CLIMATE_POLL_MS: ${CLIMATE_POLL_MS:-300000}
+  CLIMATE_TIMER_MS: ${CLIMATE_TIMER_MS:-15000}
+  CLIMATE_AUTOMATION_MS: ${CLIMATE_AUTOMATION_MS:-60000}
+  CLIMATE_HEARTBEAT_MS: ${CLIMATE_HEARTBEAT_MS:-30000}
+  BACKUP_DIR: /app/backups
+  BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-14}
+  BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
+  BACKUP_HOUR: ${BACKUP_HOUR:-3}
+  BACKUP_RUN_ON_START: ${BACKUP_RUN_ON_START:-0}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  TZ: ${TZ:-Australia/Perth}
+
+x-app-image: &app-image
+  image: ${HAPPY_HOUSE_IMAGE:-ghcr.io/OWNER/happy-house:latest}
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  env_file:
+    - .env
+  environment:
+    <<: *common-env
+  volumes:
+    - ${HAPPY_HOUSE_DATA:-./data}:/app/data
+    - ${HAPPY_HOUSE_BACKUPS:-./backups}:/app/backups
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  migrate:
+    <<: *app-image
+    profiles: ["migrate"]
+    environment:
+      <<: *common-env
+      HH_SERVICE: migrate
+    restart: "no"
+
+  web:
+    <<: *app-image
+    environment:
+      <<: *common-env
+      HH_SERVICE: web
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "${HAPPY_HOUSE_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  worker:
+    <<: *app-image
+    environment:
+      <<: *common-env
+      HH_SERVICE: worker
+      HH_SERVICE_NAME: worker
+    depends_on:
+      web:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "./node_modules/.bin/tsx",
+          "scripts/check-worker-health.ts",
+        ]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  bot:
+    <<: *app-image
+    profiles: ["discord"]
+    environment:
+      <<: *common-env
+      HH_SERVICE: bot
+      HH_SERVICE_NAME: bot
+      DISCORD_TOKEN: ${DISCORD_TOKEN}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID}
+      DISCORD_REMINDER_CHANNEL_ID: ${DISCORD_REMINDER_CHANNEL_ID:-}
+      DISCORD_SUNDAY_REMINDER_HOUR: ${DISCORD_SUNDAY_REMINDER_HOUR:-18}
+    depends_on:
+      web:
+        condition: service_started
+    healthcheck:
+      test:
+        ["CMD", "./node_modules/.bin/tsx", "scripts/check-bot-health.ts"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Scheduled daily SQLite backups (default 03:00 in TZ). Always on with the stack.
+  backup:
+    <<: *app-image
+    environment:
+      <<: *common-env
+      HH_SERVICE: backup-daemon
+      HH_SERVICE_NAME: backup
+    depends_on:
+      web:
+        condition: service_started
+    healthcheck:
+      disable: true

@@ -5,7 +5,7 @@ import {
   climateWorkerHealth,
 } from "@/lib/db/schema";
 
-const STALE_MS = 3 * 60 * 1000;
+const STALE_MS = Number(process.env.CLIMATE_WORKER_STALE_MS ?? 3 * 60 * 1000);
 
 export type WorkerHealthStatus = {
   online: boolean;
@@ -20,7 +20,14 @@ export type WorkerHealthStatus = {
 };
 
 function latestRow() {
-  return db.select().from(climateWorkerHealth).all().at(-1) ?? null;
+  return (
+    db
+      .select()
+      .from(climateWorkerHealth)
+      .all()
+      .sort((a, b) => a.id - b.id)
+      .at(-1) ?? null
+  );
 }
 
 export function touchWorkerHealth(update: {
@@ -88,6 +95,7 @@ export function getWorkerHealth(): WorkerHealthStatus {
   }
 
   const ageMs = Date.now() - Date.parse(row.lastSeenAt);
+  const stale = Number.isFinite(STALE_MS) ? STALE_MS : 3 * 60 * 1000;
   const pendingSchedules = db
     .select()
     .from(climateScheduleExecutions)
@@ -97,7 +105,7 @@ export function getWorkerHealth(): WorkerHealthStatus {
     .all().length;
 
   return {
-    online: Number.isFinite(ageMs) && ageMs <= STALE_MS,
+    online: Number.isFinite(ageMs) && ageMs <= stale,
     lastSeenAt: row.lastSeenAt,
     lastHistoryAt: row.lastHistoryAt,
     lastTimerAt: row.lastTimerAt,

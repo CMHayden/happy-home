@@ -1,0 +1,24 @@
+[Unit]
+Description=Happy Home climate worker
+After=network-online.target happy-house-web.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=happyhouse
+Group=happyhouse
+WorkingDirectory=/opt/happy-house
+EnvironmentFile=/opt/happy-house/.env
+Environment=NODE_ENV=production
+Environment=HH_SERVICE_NAME=worker
+ExecStart=/opt/happy-house/node_modules/.bin/tsx /opt/happy-house/scripts/climate-worker.ts
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

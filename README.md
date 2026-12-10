@@ -195,6 +195,25 @@ Keep `climate:worker` under a process manager (systemd, pm2, etc.). The climate 
 
 ---
 
+## Production (Raspberry Pi / Docker)
+
+Phase 7 adds multi-arch Docker images, Compose, systemd units, scheduled backups, password hashing, and cross-process climate locks.
+
+See **[docs/raspberry-pi.md](docs/raspberry-pi.md)** for install, update, backup, and troubleshooting.
+
+Prefer **GHCR multi-arch images** (GitHub Actions) — do not build on a 1GB Pi.
+
+```bash
+cp .env.example .env
+# AUTH_SECRET, AIRCON_*, ALLOWED_ORIGINS, HAPPY_HOUSE_IMAGE=ghcr.io/…/happy-house:tag
+mkdir -p data backups && sudo chown -R 1001:1001 data backups
+docker pull "$HAPPY_HOUSE_IMAGE"
+docker buildx imagetools inspect "$HAPPY_HOUSE_IMAGE" | grep linux/arm64
+docker compose run --rm -e HH_SERVICE=migrate web
+docker compose run --rm -e HH_SERVICE=migrate-passwords web   # against container DB
+docker compose up -d web worker backup
+```
+
 ## Scripts
 
 | Script | Purpose |
@@ -202,11 +221,16 @@ Keep `climate:worker` under a process manager (systemd, pm2, etc.). The climate 
 | `npm run dev` / `build` / `start` | Next.js app |
 | `npm run climate:worker` | Climate history, timers, schedules, automations |
 | `npm run bot` | Discord bot |
-| `npm run db:generate` / `migrate` / `push` / `studio` | Drizzle / SQLite |
-| `npm run db:create-user -- <user> <pass>` | Create a login |
+| `npm run db:migrate` | Idempotent schema patches (run before services) |
+| `npm run db:push` / `db:generate` | Dev schema tooling (avoid destructive push in prod) |
+| `npm run db:create-user -- <user> <pass>` | Create a login (scrypt hash) |
+| `npm run db:migrate-passwords` | Upgrade plaintext passwords → scrypt |
+| `npm run db:backup` | Consistent SQLite backup + retention prune |
 | `npm run points:archive-week` | Archive weekly XP |
 | `npm test` / `test:watch` | Vitest |
 
 ```bash
 npm test
 ```
+
+**Node:** 22 LTS (see `.nvmrc`, `package.json` engines).

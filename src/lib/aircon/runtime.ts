@@ -24,6 +24,8 @@ import {
 } from "@/lib/aircon/wfrac-client";
 
 const CACHE_TTL_MS = 20_000;
+/** Keep last-known online state through short LAN blips instead of flashing Offline. */
+const TRANSIENT_OFFLINE_GRACE_MS = 5 * 60 * 1000;
 
 /** WF-RAC airflow: 0 auto, 1 quiet … 4 high */
 const FAN_TO_AIRFLOW: Record<AirconFanSpeed, number> = {
@@ -262,7 +264,27 @@ export async function getAirconStatus(
     });
     return status;
   } catch (error) {
-    const status = offlineStatus(config, friendlyError(error), previous);
+    const message = friendlyError(error);
+    const stillFresh =
+      previous?.online &&
+      previous.fetchedAt != null &&
+      Date.now() - previous.fetchedAt < TRANSIENT_OFFLINE_GRACE_MS;
+
+    // Transient poll failure: keep last-known as online/stale so controls stay
+    // usable. Only flip to offline after the grace window with no success.
+    if (stillFresh && previous) {
+      const soft: AirconUnitStatus = {
+        ...previous,
+        lastErrorAt: Date.now(),
+      };
+      statusCache.set(config.id, {
+        expiresAt: Date.now() + 3_000,
+        status: soft,
+      });
+      return soft;
+    }
+
+    const status = offlineStatus(config, message, previous);
     statusCache.set(config.id, {
       expiresAt: Date.now() + Math.min(CACHE_TTL_MS, 5_000),
       status,
@@ -326,88 +348,101 @@ async function applyChanges(
     throw new Error("Unknown aircon unit.");
   }
 
-  const client = getClient(config);
-  if (!client.status) {
-    await client.getDeviceInfo();
-    await client.getStatus();
-  }
-  const current = client.status;
-  if (!current) {
-    throw new Error("Could not read current aircon state.");
-  }
+  const { withUnitCommandLock } = await import("@/lib/aircon/command-lock");
+  const locked = await withUnitCommandLock(
+    id,
+    "device-write",
+    async () => {
+      const client = getClient(config);
+      if (!client.status) {
+        await client.getDeviceInfo();
+        await client.getStatus();
+      }
+      const current = client.status;
+      if (!current) {
+        throw new Error("Could not read current aircon state.");
+      }
 
-  let next = current;
-  if (changes.power !== undefined) {
-    next = next.with({ operation: changes.power });
-  }
-  if (changes.mode !== undefined) {
-    next = next.with({
-      operationMode: labelToMode(changes.mode),
-      operation: true,
-    });
-  }
-  if (changes.targetTemp !== undefined) {
-    const clamped = Math.min(30, Math.max(16, changes.targetTemp));
-    const stepped = Math.round(clamped * 2) / 2;
-    next = next.with({ presetTemp: stepped, operation: true });
-  }
-  if (changes.fan !== undefined) {
-    next = next.with({
-      airFlow: FAN_TO_AIRFLOW[changes.fan] ?? AIRFLOW_AUTO,
-      operation: true,
-    });
-  }
-  if (changes.windDirectionUD !== undefined) {
-    const windDirectionUD = Math.min(4, Math.max(0, changes.windDirectionUD));
-    next = next.with({
-      windDirectionUD,
-      entrust: false,
-    });
-  }
-  if (changes.windDirectionLR !== undefined) {
-    const windDirectionLR = Math.min(7, Math.max(0, changes.windDirectionLR));
-    next = next.with({
-      windDirectionLR,
-      entrust: false,
-    });
-  }
-  if (changes.entrust !== undefined) {
-    next = next.with({ entrust: changes.entrust });
-  }
-  if (changes.isSelfCleanReset !== undefined) {
-    next = next.with({
-      isSelfCleanReset: changes.isSelfCleanReset,
-      isSelfCleanOperation: changes.isSelfCleanOperation ?? false,
-    });
-  }
+      let next = current;
+      if (changes.power !== undefined) {
+        next = next.with({ operation: changes.power });
+      }
+      if (changes.mode !== undefined) {
+        next = next.with({
+          operationMode: labelToMode(changes.mode),
+          operation: true,
+        });
+      }
+      if (changes.targetTemp !== undefined) {
+        const clamped = Math.min(30, Math.max(16, changes.targetTemp));
+        const stepped = Math.round(clamped * 2) / 2;
+        next = next.with({ presetTemp: stepped, operation: true });
+      }
+      if (changes.fan !== undefined) {
+        next = next.with({
+          airFlow: FAN_TO_AIRFLOW[changes.fan] ?? AIRFLOW_AUTO,
+          operation: true,
+        });
+      }
+      if (changes.windDirectionUD !== undefined) {
+        const windDirectionUD = Math.min(4, Math.max(0, changes.windDirectionUD));
+        next = next.with({
+          windDirectionUD,
+          entrust: false,
+        });
+      }
+      if (changes.windDirectionLR !== undefined) {
+        const windDirectionLR = Math.min(7, Math.max(0, changes.windDirectionLR));
+        next = next.with({
+          windDirectionLR,
+          entrust: false,
+        });
+      }
+      if (changes.entrust !== undefined) {
+        next = next.with({ entrust: changes.entrust });
+      }
+      if (changes.isSelfCleanReset !== undefined) {
+        next = next.with({
+          isSelfCleanReset: changes.isSelfCleanReset,
+          isSelfCleanOperation: changes.isSelfCleanOperation ?? false,
+        });
+      }
 
-  // Skip write when requested state already matches confirmed device state
-  const unchanged =
-    next.operation === current.operation &&
-    next.operationMode === current.operationMode &&
-    next.airFlow === current.airFlow &&
-    next.presetTemp === current.presetTemp &&
-    next.windDirectionUD === current.windDirectionUD &&
-    next.windDirectionLR === current.windDirectionLR &&
-    next.entrust === current.entrust &&
-    next.isSelfCleanReset === current.isSelfCleanReset &&
-    next.isSelfCleanOperation === current.isSelfCleanOperation;
-  if (unchanged && changes.isSelfCleanReset === undefined) {
-    const status = toUnitStatus(config, current);
-    statusCache.set(config.id, {
-      expiresAt: Date.now() + CACHE_TTL_MS,
-      status,
-    });
-    return status;
-  }
+      // Skip write when requested state already matches confirmed device state
+      const unchanged =
+        next.operation === current.operation &&
+        next.operationMode === current.operationMode &&
+        next.airFlow === current.airFlow &&
+        next.presetTemp === current.presetTemp &&
+        next.windDirectionUD === current.windDirectionUD &&
+        next.windDirectionLR === current.windDirectionLR &&
+        next.entrust === current.entrust &&
+        next.isSelfCleanReset === current.isSelfCleanReset &&
+        next.isSelfCleanOperation === current.isSelfCleanOperation;
+      if (unchanged && changes.isSelfCleanReset === undefined) {
+        const status = toUnitStatus(config, current);
+        statusCache.set(config.id, {
+          expiresAt: Date.now() + CACHE_TTL_MS,
+          status,
+        });
+        return status;
+      }
 
-  const device = await client.setStatus(next);
-  const status = toUnitStatus(config, device);
-  statusCache.set(config.id, {
-    expiresAt: Date.now() + CACHE_TTL_MS,
-    status,
-  });
-  return status;
+      const device = await client.setStatus(next);
+      const status = toUnitStatus(config, device);
+      statusCache.set(config.id, {
+        expiresAt: Date.now() + CACHE_TTL_MS,
+        status,
+      });
+      return status;
+    },
+    { ownerPrefix: process.env.HH_SERVICE_NAME ?? "app" },
+  );
+
+  if (!locked.ok) {
+    throw new Error(locked.error);
+  }
+  return locked.value;
 }
 
 export async function setAirconPower(id: string, power: boolean) {

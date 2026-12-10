@@ -1,4 +1,8 @@
+import { config as loadDotenv } from "dotenv";
 import { defineConfig } from "drizzle-kit";
+
+loadDotenv({ path: ".env.local", override: false });
+loadDotenv({ path: ".env", override: false });
 
 export default defineConfig({
   out: "./drizzle",

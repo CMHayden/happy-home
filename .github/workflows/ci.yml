@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx tsc --noEmit
+      - name: Lint
+        continue-on-error: true
+        run: npm run lint
+      - name: Build
+        env:
+          DATABASE_URL: ./data/ci-happy-house.db
+          AUTH_SECRET: ci-build-secret-not-for-production
+        run: npm run build

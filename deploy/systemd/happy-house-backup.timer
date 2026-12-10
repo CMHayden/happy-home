@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Happy Home database backup
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+Unit=happy-house-backup.service
+
+[Install]
+WantedBy=timers.target

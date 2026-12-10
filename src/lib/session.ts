@@ -59,6 +59,19 @@ export async function getSession(): Promise<Session | null> {
   return decode(token);
 }
 
+/**
+ * LAN HTTP deployments must not force Secure cookies or browsers drop them.
+ * Set AUTH_COOKIE_SECURE=true when terminating TLS in front of the app.
+ */
+function cookieSecure(): boolean {
+  const explicit = process.env.AUTH_COOKIE_SECURE?.trim().toLowerCase();
+  if (explicit === "true" || explicit === "1") return true;
+  if (explicit === "false" || explicit === "0") return false;
+  // Default: secure only when explicitly requested — not merely NODE_ENV=production
+  // (Pi LAN access is typically plain HTTP).
+  return false;
+}
+
 export async function createSession(
   session: Session,
   options?: { maxAge?: number },
@@ -67,7 +80,7 @@ export async function createSession(
   cookieStore.set(COOKIE_NAME, encode(session), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSecure(),
     path: "/",
     maxAge: options?.maxAge ?? MAX_AGE_SECONDS,
   });

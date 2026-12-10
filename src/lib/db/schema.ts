@@ -409,3 +409,22 @@ export const climateAutomationExecutions = sqliteTable(
   },
   (table) => [unique().on(table.occurrenceKey)],
 );
+
+/**
+ * Cross-process per-unit command lease (web / worker / bot).
+ * Lease rows are short-lived; expired leases may be stolen.
+ */
+export const climateUnitLocks = sqliteTable("climate_unit_locks", {
+  unitId: text("unit_id").primaryKey(),
+  owner: text("owner").notNull(),
+  purpose: text("purpose").notNull().default(""),
+  leaseUntil: text("lease_until").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/** Single-row Discord bot heartbeat for health checks. */
+export const discordBotHealth = sqliteTable("discord_bot_health", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  lastSeenAt: text("last_seen_at").notNull(),
+  detail: text("detail"),
+});

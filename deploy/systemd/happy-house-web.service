@@ -1,0 +1,25 @@
+[Unit]
+Description=Happy Home web (Next.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=happyhouse
+Group=happyhouse
+WorkingDirectory=/opt/happy-house
+EnvironmentFile=/opt/happy-house/.env
+Environment=NODE_ENV=production
+Environment=HH_SERVICE_NAME=web
+ExecStart=/usr/bin/node /opt/happy-house/server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

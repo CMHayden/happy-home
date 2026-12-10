@@ -1,0 +1,17 @@
+[Unit]
+Description=Happy Home SQLite backup (oneshot)
+After=network-online.target happy-house-web.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=happyhouse
+Group=happyhouse
+WorkingDirectory=/opt/happy-house
+EnvironmentFile=/opt/happy-house/.env
+Environment=NODE_ENV=production
+ExecStart=/opt/happy-house/node_modules/.bin/tsx /opt/happy-house/scripts/backup-db.ts
+Nice=10
+
+NoNewPrivileges=true
+PrivateTmp=true

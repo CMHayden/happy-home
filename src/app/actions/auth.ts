@@ -1,10 +1,10 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { timingSafeEqual } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
+import { checkPassword, hashPassword } from "@/lib/passwords";
 import { createSession, destroySession } from "@/lib/session";
 
 export type LoginState = {
@@ -13,13 +13,6 @@ export type LoginState = {
 
 const WEEK = 60 * 60 * 24 * 7;
 const MONTH = 60 * 60 * 24 * 30;
-
-function passwordsMatch(provided: string, stored: string) {
-  const a = Buffer.from(provided);
-  const b = Buffer.from(stored);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
-}
 
 export async function login(
   _prev: LoginState,
@@ -39,8 +32,20 @@ export async function login(
     .where(eq(users.username, username))
     .get();
 
-  if (!user || !passwordsMatch(password, user.password)) {
+  if (!user) {
     return { error: "Invalid username or password." };
+  }
+
+  const check = checkPassword(password, user.password);
+  if (!check.ok) {
+    return { error: "Invalid username or password." };
+  }
+
+  if (check.needsRehash) {
+    db.update(users)
+      .set({ password: hashPassword(password) })
+      .where(eq(users.id, user.id))
+      .run();
   }
 
   await createSession(
