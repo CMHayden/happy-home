@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ChoreTemplate } from "@/lib/chore-templates";
 import { useFormTheme } from "./quick-add-sheet";
 
@@ -18,10 +18,12 @@ export function ChoreTemplateCombobox({
   const theme = useFormTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(value);
+  const [prevValue, setPrevValue] = useState(value);
 
-  useEffect(() => {
+  if (value !== prevValue) {
+    setPrevValue(value);
     setQuery(value);
-  }, [value]);
+  }
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();

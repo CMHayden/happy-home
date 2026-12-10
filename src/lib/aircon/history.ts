@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, desc, gte, inArray } from "drizzle-orm";
 import {
   aggregateForChart,
   buildHistoryInsights,

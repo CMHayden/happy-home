@@ -20,8 +20,8 @@ import type { ClimatePresetRecord } from "@/lib/aircon/preset-types";
 import {
   formatClimateTemp,
   getClimateTheme,
-  getRoomIcon,
   isClimateStale,
+  RoomIcon,
 } from "@/lib/aircon/theme";
 import type { ClimateTimerRecord } from "@/lib/aircon/timer-types";
 import type { AirconUnitStatus } from "@/lib/aircon/types";
@@ -143,7 +143,6 @@ function HomeRoomCard({
   onPower: (power: boolean) => void;
 }) {
   const theme = getClimateTheme(unit);
-  const RoomIcon = getRoomIcon(unit.name);
   const stale = isClimateStale(unit.fetchedAt);
 
   return (
@@ -153,7 +152,7 @@ function HomeRoomCard({
         className="block p-3 pr-14"
       >
         <span className="flex flex-wrap items-center gap-1.5">
-          <RoomIcon className="size-3.5 text-ink" strokeWidth={2.5} />
+          <RoomIcon name={unit.name} className="size-3.5 text-ink" />
           <span className="truncate text-[0.65rem] font-extrabold tracking-wide text-ink uppercase">
             {unit.name}
           </span>

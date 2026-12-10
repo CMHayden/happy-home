@@ -1,4 +1,3 @@
-import type { CalendarDay } from "@/lib/calendar-types";
 import { ActivityIcon } from "@/components/activity-icon";
 import type { WallSmartUpdate } from "@/lib/wallpage-types";
 import { formatAssignee } from "@/lib/wallpage-types";

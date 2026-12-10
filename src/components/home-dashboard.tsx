@@ -76,11 +76,12 @@ export async function HomeDashboard({ username }: HomeDashboardProps) {
     ? getAutomationHomeLabel()
     : null;
 
+  // Request-time clock on the server (not a client render loop).
+  const nowMs = Date.parse(new Date().toISOString());
   const upcomingClimate =
     automationLabel ??
     (scheduleDashboard?.next &&
-    Date.parse(scheduleDashboard.next.intendedAt) - Date.now() <
-      12 * 60 * 60 * 1000
+    Date.parse(scheduleDashboard.next.intendedAt) - nowMs < 12 * 60 * 60 * 1000
       ? `${scheduleDashboard.next.schedule.name} · ${new Intl.DateTimeFormat(
           "en-AU",
           {

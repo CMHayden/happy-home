@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import {
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { toggleChore } from "@/app/actions/chores";
 import { chunkyCard, metaLabel, sectionHeading } from "@/components/ui/card-styles";
 import type { TodayChore } from "@/lib/chores";
@@ -19,6 +25,7 @@ type XpPopup = {
 export function TodayChores({ chores: initialChores }: TodayChoresProps) {
   const [pending, startTransition] = useTransition();
   const [xpPopup, setXpPopup] = useState<XpPopup | null>(null);
+  const popupSeq = useRef(0);
   const [optimisticChores, updateOptimisticChores] = useOptimistic(
     initialChores,
     (state, choreId: number) =>
@@ -45,8 +52,9 @@ export function TodayChores({ chores: initialChores }: TodayChoresProps) {
     const completing = chore && !chore.completedToday;
 
     if (completing && chore) {
+      popupSeq.current += 1;
       setXpPopup({
-        id: Date.now(),
+        id: popupSeq.current,
         choreId,
         xp: xpForEffort(chore.effortScore),
       });

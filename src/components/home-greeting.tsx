@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { getGreeting } from "@/lib/greeting";
 
 type HomeGreetingProps = {
@@ -8,11 +7,8 @@ type HomeGreetingProps = {
 };
 
 export function HomeGreeting({ username }: HomeGreetingProps) {
-  const [greeting, setGreeting] = useState(() => getGreeting());
-
-  useEffect(() => {
-    setGreeting(getGreeting());
-  }, []);
+  // Client-only greeting; computed once per mount (avoids setState-in-effect).
+  const greeting = getGreeting();
 
   return (
     <h1 className="font-display text-[2rem] leading-[1.05] tracking-tight text-ink uppercase sm:text-4xl">

@@ -15,8 +15,8 @@ import { chunkyCard, metaLabel } from "@/components/ui/card-styles";
 import {
   formatClimateTemp,
   getClimateTheme,
-  getRoomIcon,
   isClimateStale,
+  RoomIcon,
 } from "@/lib/aircon/theme";
 import type { ClimateTimerRecord } from "@/lib/aircon/timer-types";
 import type {
@@ -61,7 +61,6 @@ export function ClimateRoomCard({
   onCancelSelfClean,
 }: ClimateRoomCardProps) {
   const theme = getClimateTheme(unit);
-  const RoomIcon = getRoomIcon(unit.name);
   const stale = isClimateStale(unit.fetchedAt);
   const disabled = pending || !unit.online;
 
@@ -74,7 +73,7 @@ export function ClimateRoomCard({
           className="flex min-w-0 flex-1 items-start gap-3 text-left"
         >
           <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-md border-2 border-border bg-surface">
-            <RoomIcon className="size-5 text-ink" strokeWidth={2.5} />
+            <RoomIcon name={unit.name} className="size-5 text-ink" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-2">

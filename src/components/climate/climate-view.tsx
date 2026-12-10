@@ -137,6 +137,18 @@ export function ClimateView({
     }
     return initial;
   });
+  const [focusApplied, setFocusApplied] = useState<string | null>(
+    () => focusRoom,
+  );
+
+  // Adjust state when the ?room= deep-link changes (React-approved prop sync).
+  if (focusRoom && focusRoom !== focusApplied) {
+    setFocusApplied(focusRoom);
+    setTab("overview");
+    setExpanded((current) => ({ ...current, [focusRoom]: true }));
+  } else if (!focusRoom && focusApplied) {
+    setFocusApplied(null);
+  }
 
   const activeTimers = useMemo(
     () =>
@@ -152,11 +164,10 @@ export function ClimateView({
     return map;
   }, [activeTimers]);
 
-  useEffect(() => {
-    if (!focusRoom) return;
-    setExpanded((current) => ({ ...current, [focusRoom]: true }));
-    setTab("overview");
-  }, [focusRoom]);
+  const displayExpanded =
+    focusRoom != null
+      ? { ...expanded, [focusRoom]: true }
+      : expanded;
 
   useEffect(() => {
     const onFocus = () => {
@@ -363,7 +374,7 @@ export function ClimateView({
             <ClimateRoomCard
               key={unit.id}
               unit={unit}
-              expanded={expanded[unit.id] ?? false}
+              expanded={displayExpanded[unit.id] ?? false}
               pending={pending && pendingKey?.startsWith(unit.id)}
               timer={timerByUnit.get(unit.id) ?? null}
               onToggleExpand={() =>

@@ -88,7 +88,7 @@ export function ClimateSchedulesPanel({
     const map = new Map<number, (typeof dashboard.schedules)[number]>();
     for (const row of dashboard.schedules) map.set(row.schedule.id, row);
     return map;
-  }, [dashboard.schedules]);
+  }, [dashboard]);
 
   const nextMeta = dashboard.next
     ? scheduleById.get(dashboard.next.schedule.id)

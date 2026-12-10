@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { createActivity } from "@/app/actions/quick-add";
 import { DEFAULT_ACTIVITY_ICON, type ActivityIconId } from "@/lib/activity-icons";
 import {
@@ -48,18 +48,21 @@ export function AddActivityForm({
   const [setting, setSetting] = useState<"at_home" | "outdoors">("at_home");
   const [timeOfDay, setTimeOfDay] = useState<"day" | "night">("night");
   const [priceLevel, setPriceLevel] = useState<1 | 2 | 3>(2);
+  const [wasOpen, setWasOpen] = useState(open);
 
-  useEffect(() => {
-    if (!open) return;
-    setScheduleMode("weekdays");
-    setWeekdays([getWeekdayKeyForDate(getTodayDateString())]);
-    setPickedDate(getTodayDateString());
-    setIcon(DEFAULT_ACTIVITY_ICON);
-    setSetting("at_home");
-    setTimeOfDay("night");
-    setPriceLevel(2);
-    setError(undefined);
-  }, [open]);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setScheduleMode("weekdays");
+      setWeekdays([getWeekdayKeyForDate(getTodayDateString())]);
+      setPickedDate(getTodayDateString());
+      setIcon(DEFAULT_ACTIVITY_ICON);
+      setSetting("at_home");
+      setTimeOfDay("night");
+      setPriceLevel(2);
+      setError(undefined);
+    }
+  }
 
   function toggleWeekday(key: WeekdayKey) {
     setScheduleMode("weekdays");

@@ -1,3 +1,4 @@
+import { createElement, type ReactElement } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
@@ -167,6 +168,26 @@ export function getRoomIcon(name: string): LucideIcon {
   if (lower.includes("bed")) return BedDouble;
   if (lower.includes("office") || lower.includes("study")) return Briefcase;
   return Fan;
+}
+
+/** Static room glyph — avoids creating a component type during parent render. */
+export function RoomIcon({
+  name,
+  className,
+  strokeWidth = 2.5,
+}: {
+  name: string;
+  className?: string;
+  strokeWidth?: number;
+}): ReactElement {
+  const lower = name.toLowerCase();
+  if (lower.includes("bed")) {
+    return createElement(BedDouble, { className, strokeWidth });
+  }
+  if (lower.includes("office") || lower.includes("study")) {
+    return createElement(Briefcase, { className, strokeWidth });
+  }
+  return createElement(Fan, { className, strokeWidth });
 }
 
 export function formatClimateTemp(value: number | null | undefined) {

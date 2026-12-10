@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { createChore } from "@/app/actions/quick-add";
 import type { ChoreTemplate } from "@/lib/chore-templates";
 import { choreTitleIsDinner } from "@/lib/recipe-types";
@@ -52,17 +52,21 @@ export function AddChoreForm({
   const [effortScore, setEffortScore] = useState("3");
   const [recipeId, setRecipeId] = useState("");
   const [weekdays, setWeekdays] = useState<WeekdayKey[]>([defaultWeekday]);
+  const [wasOpen, setWasOpen] = useState(open);
+
+  // Reset fields when the sheet opens (prop → state sync during render).
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setTitle("");
+      setEffortScore("3");
+      setRecipeId("");
+      setWeekdays([getWeekdayKeyForDate(getTodayDateString())]);
+      setError(undefined);
+    }
+  }
 
   const showRecipePicker = choreTitleIsDinner(title);
-
-  useEffect(() => {
-    if (!open) return;
-    setTitle("");
-    setEffortScore("3");
-    setRecipeId("");
-    setWeekdays([getWeekdayKeyForDate(getTodayDateString())]);
-    setError(undefined);
-  }, [open]);
 
   function handleTitleChange(nextTitle: string, templateEffort: number | null) {
     setTitle(nextTitle);
