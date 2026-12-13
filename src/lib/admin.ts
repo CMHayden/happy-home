@@ -1,7 +1,7 @@
 import "server-only";
 import path from "node:path";
 import { asc } from "drizzle-orm";
-import { getCalendarDays } from "@/lib/calendar";
+import { getCalendarDayRange } from "@/lib/calendar";
 import { addDays, getTodayDateString } from "@/lib/date";
 import { db } from "@/lib/db";
 import {
@@ -36,7 +36,7 @@ export type AdminData = {
   activityIdeas: (typeof activityIdeas.$inferSelect)[];
   weather: Awaited<ReturnType<typeof getWeatherForBullCreek>>;
   weekForecast: Awaited<ReturnType<typeof getWeekForecast>>;
-  calendar: Awaited<ReturnType<typeof getCalendarDays>>;
+  calendar: Awaited<ReturnType<typeof getCalendarDayRange>>;
   wallpage: Awaited<ReturnType<typeof getWallpageData>>;
 };
 
@@ -86,7 +86,8 @@ export async function getAdminData(): Promise<AdminData> {
     ),
     getWeatherForBullCreek(),
     getWeekForecast(today, addDays(today, 6)),
-    getCalendarDays(today, primaryUser, 14),
+    // 7 past days + today + 13 ahead — for fixing erroneous chore todos
+    getCalendarDayRange(addDays(today, -7), primaryUser, 21),
     getWallpageData(),
   ]);
 

@@ -23,7 +23,7 @@ export function AdminDashboard({ data }: AdminDashboardProps) {
       value: data.weekForecast,
     },
     {
-      title: "Calendar (14 days)",
+      title: "Calendar (past + upcoming)",
       count: data.calendar.days.length,
       value: data.calendar,
     },

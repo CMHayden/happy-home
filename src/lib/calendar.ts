@@ -103,6 +103,26 @@ export async function getCalendarDays(
   };
 }
 
+/** Inclusive range from startDate for dayCount days (no week snap). */
+export async function getCalendarDayRange(
+  startDate: string,
+  currentUsername: string,
+  dayCount: number,
+): Promise<CalendarDaysResult> {
+  const dates = Array.from({ length: dayCount }, (_, index) =>
+    addDays(startDate, index),
+  );
+  const days = await buildCalendarDays(dates, currentUsername);
+  const endDate = dates[dates.length - 1]!;
+
+  return {
+    weekStart: startDate,
+    weekEnd: endDate,
+    monthLabel: formatMonthYear(startDate).toUpperCase(),
+    days,
+  };
+}
+
 /** @deprecated Use getCalendarDays — kept for any legacy callers */
 export type CalendarWeek = CalendarDaysResult;
 

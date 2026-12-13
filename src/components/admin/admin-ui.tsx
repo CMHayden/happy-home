@@ -42,7 +42,7 @@ export function AdminForm({ action, children }: AdminFormProps) {
 type AdminSectionProps = {
   title: string;
   count: number;
-  addForm: React.ReactNode;
+  addForm?: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -55,20 +55,24 @@ export function AdminSection({ title, count, addForm, children }: AdminSectionPr
           {count}
         </span>
       </div>
-      <div className="grid gap-4 border-b-[3px] border-ink bg-surface-muted p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div>
-          <p className="mb-2 text-xs font-extrabold tracking-wide text-ink/60 uppercase">
-            Add
-          </p>
-          {addForm}
+      {addForm ? (
+        <div className="grid gap-4 border-b-[3px] border-ink bg-surface-muted p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <div>
+            <p className="mb-2 text-xs font-extrabold tracking-wide text-ink/60 uppercase">
+              Add
+            </p>
+            {addForm}
+          </div>
+          <div className="min-w-0">
+            <p className="mb-2 text-xs font-extrabold tracking-wide text-ink/60 uppercase">
+              Records
+            </p>
+            {children}
+          </div>
         </div>
-        <div className="min-w-0">
-          <p className="mb-2 text-xs font-extrabold tracking-wide text-ink/60 uppercase">
-            Records
-          </p>
-          {children}
-        </div>
-      </div>
+      ) : (
+        <div className="bg-surface-muted p-4">{children}</div>
+      )}
     </section>
   );
 }

@@ -38,11 +38,174 @@ type AdminManageProps = {
   data: AdminData;
 };
 
+type DayChoreRow = {
+  choreId: number;
+  title: string;
+  username: string;
+  repeat: string;
+  firstDate: string | null;
+  completed: boolean;
+  completionId: number | null;
+  onSchedule: boolean;
+};
+
+function choresForAdminDay(
+  date: string,
+  data: AdminData,
+  choreById: Map<number, AdminData["chores"][number]>,
+): DayChoreRow[] {
+  const byChoreId = new Map<number, DayChoreRow>();
+
+  for (const chore of data.calendar.days.find((day) => day.date === date)
+    ?.chores ?? []) {
+    const record = choreById.get(chore.id);
+    byChoreId.set(chore.id, {
+      choreId: chore.id,
+      title: chore.title,
+      username: chore.username,
+      repeat: record?.repeat ?? "none",
+      firstDate: record?.firstDate ?? null,
+      completed: chore.completed,
+      completionId: null,
+      onSchedule: true,
+    });
+  }
+
+  for (const completion of data.choreCompletions) {
+    if (completion.completedDate !== date) continue;
+    const record = choreById.get(completion.choreId);
+    const existing = byChoreId.get(completion.choreId);
+    if (existing) {
+      existing.completed = true;
+      existing.completionId = completion.id;
+      continue;
+    }
+    byChoreId.set(completion.choreId, {
+      choreId: completion.choreId,
+      title: record?.title ?? `Chore #${completion.choreId}`,
+      username: record?.username ?? "?",
+      repeat: record?.repeat ?? "none",
+      firstDate: record?.firstDate ?? null,
+      completed: true,
+      completionId: completion.id,
+      onSchedule: false,
+    });
+  }
+
+  return [...byChoreId.values()].sort((a, b) =>
+    a.title.localeCompare(b.title),
+  );
+}
+
 export function AdminManage({ data }: AdminManageProps) {
   const usernames = data.users.map((user) => user.username);
+  const choreById = new Map(data.chores.map((chore) => [chore.id, chore]));
+  const dayChoreRows = data.calendar.days.map((day) => ({
+    day,
+    chores: choresForAdminDay(day.date, data, choreById),
+  }));
+  const choresDueCount = dayChoreRows.reduce(
+    (sum, row) => sum + row.chores.length,
+    0,
+  );
 
   return (
     <div className="flex flex-col gap-5">
+      <AdminSection title="Chores by day" count={choresDueCount}>
+        <div className="flex flex-col gap-4">
+          <p className="text-sm font-semibold text-ink/70">
+            Past week through the next two weeks ({data.calendar.days.length}{" "}
+            days), including completed. Delete chore removes all repeats; undo
+            clears that day&apos;s completion only.
+          </p>
+          {dayChoreRows.map(({ day, chores }) => {
+            const isPast = day.date < data.meta.today;
+            return (
+            <div
+              key={day.date}
+              className={`rounded-md border-2 border-ink p-3 ${
+                day.isToday
+                  ? "bg-lavender-light"
+                  : isPast
+                    ? "bg-surface opacity-80"
+                    : "bg-surface"
+              }`}
+            >
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-sm font-extrabold tracking-wide text-ink uppercase">
+                  {day.label}
+                  {day.isToday ? (
+                    <span className="ml-2 text-xs font-extrabold text-ink/50 normal-case">
+                      today
+                    </span>
+                  ) : isPast ? (
+                    <span className="ml-2 text-xs font-extrabold text-ink/45 normal-case">
+                      past
+                    </span>
+                  ) : null}
+                </h3>
+                <span className="text-xs font-semibold text-ink/50">
+                  {day.date}
+                </span>
+              </div>
+              {chores.length === 0 ? (
+                <p className="text-sm font-semibold text-ink/50">No chores</p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {chores.map((chore) => (
+                      <li
+                        key={`${day.date}-${chore.choreId}`}
+                        className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-2 first:border-t-0 first:pt-0"
+                      >
+                        <div className="min-w-0">
+                          <p
+                            className={`text-sm font-bold text-ink ${
+                              chore.completed ? "line-through opacity-70" : ""
+                            }`}
+                          >
+                            {chore.title}
+                            {chore.completed ? (
+                              <span className="ml-2 text-xs font-semibold text-ink/45 no-underline">
+                                done
+                              </span>
+                            ) : null}
+                            {!chore.onSchedule ? (
+                              <span className="ml-2 text-xs font-semibold text-ink/45 no-underline">
+                                off schedule
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="text-xs font-semibold text-ink/55">
+                            {chore.username} · {chore.repeat}
+                            {chore.firstDate ? ` · from ${chore.firstDate}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {chore.completionId != null ? (
+                            <AdminDeleteForm
+                              action={adminDeleteChoreCompletion}
+                              id={chore.completionId}
+                              label="Undo"
+                              tone="muted"
+                              confirmMessage={`Undo completion of "${chore.title}" on ${day.date}?`}
+                            />
+                          ) : null}
+                          <AdminDeleteForm
+                            action={adminDeleteChore}
+                            id={chore.choreId}
+                            confirmMessage={`Delete chore "${chore.title}" (${chore.repeat})? This removes all occurrences.`}
+                          />
+                        </div>
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </div>
+            );
+          })}
+        </div>
+      </AdminSection>
+
       <AdminSection
         title="Users"
         count={data.users.length}
